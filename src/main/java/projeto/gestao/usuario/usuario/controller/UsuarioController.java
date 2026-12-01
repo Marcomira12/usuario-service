@@ -4,22 +4,23 @@ import java.net.URI;
 import java.util.List;
 
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
-
-import clinica.sistemaGestao.security.annotation.PerfilNome;
-import clinica.sistemaGestao.usuario.dto.RedefinirSenhaRequest;
-import clinica.sistemaGestao.usuario.dto.UsuarioAtualizacaoRequest;
-import clinica.sistemaGestao.usuario.dto.UsuarioFiltro;
-import clinica.sistemaGestao.usuario.dto.UsuarioRequest;
-import clinica.sistemaGestao.usuario.dto.UsuarioResponse;
-import clinica.sistemaGestao.usuario.service.UsuarioService;
 
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 
+import projeto.gestao.usuario.usuario.dto.UsuarioRequest;
+import projeto.gestao.usuario.usuario.dto.UsuarioResponse;
+import projeto.gestao.usuario.usuario.dto.UsuarioFiltro;
+import projeto.gestao.usuario.usuario.dto.UsuarioAtualizacaoRequest;
+import projeto.gestao.usuario.usuario.dto.RedefinirSenhaRequest;
+import projeto.gestao.usuario.usuario.service.UsuarioService;
+
 @RestController
 @RequestMapping("/api/admin/usuarios")
 @RequiredArgsConstructor
+@PreAuthorize("hasRole('ADMINISTRADOR')")
 public class UsuarioController {
 
 	private final UsuarioService usuarioService;
@@ -33,13 +34,13 @@ public class UsuarioController {
 		return ResponseEntity.created(URI.create("/api/admin/usuarios/" + usuario.idUsuario())).body(usuario);
 	}
 
-	// LISTAR USUÁRIOS - ex.: /api/admin/usuarios?ativo=true&perfil=ATENDENTE&idClinica=1&busca=maria
+	// LISTAR USUÁRIOS COM FILTROS
 	@GetMapping
 	public List<UsuarioResponse> listar(@RequestParam(required = false) Boolean ativo,
-			@RequestParam(required = false) PerfilNome perfil, @RequestParam(required = false) Long idClinica,
-			@RequestParam(required = false) Long idSetor, @RequestParam(required = false) String busca) {
+			@RequestParam(required = false) Long idClinica, @RequestParam(required = false) Long idSetor,
+			@RequestParam(required = false) String busca) {
 
-		return usuarioService.listar(new UsuarioFiltro(ativo, perfil, idClinica, idSetor, busca));
+		return usuarioService.listar(new UsuarioFiltro(ativo, idClinica, idSetor, busca));
 	}
 
 	// BUSCAR USUÁRIO POR ID

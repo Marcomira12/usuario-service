@@ -1,11 +1,12 @@
-package clinica.sistemaGestao.usuario.repository;
+package projeto.gestao.usuario.usuario.repository;
 
 import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 
-import clinica.sistemaGestao.domain.entity.Usuario;
+import projeto.gestao.usuario.usuario.entitys.Usuario;
+
 
 public interface UsuarioRepository extends JpaRepository<Usuario, Long>, JpaSpecificationExecutor<Usuario> {
 	Optional<Usuario> findByEmailUsuario(String email);

@@ -1,9 +1,7 @@
-package clinica.sistemaGestao.usuario.service;
+package projeto.gestao.usuario.usuario.service;
 
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
 
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
@@ -11,46 +9,33 @@ import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
-import clinica.sistemaGestao.domain.entity.*;
-
-import clinica.sistemaGestao.usuario.dto.*;
-import clinica.sistemaGestao.usuario.factory.UsuarioFactory;
-import clinica.sistemaGestao.usuario.repository.UsuarioRepository;
-import clinica.sistemaGestao.perfil.repository.PerfilRepository;
-
-import clinica.sistemaGestao.clinica.repository.ClinicaRepository;
-import clinica.sistemaGestao.setor.repository.SetorRepository;
-
-import clinica.sistemaGestao.shared.exception.RecursoNaoEncontradoException;
-
-import clinica.sistemaGestao.security.annotation.ExigirPerfil;
-import clinica.sistemaGestao.security.annotation.PerfilNome;
-import clinica.sistemaGestao.security.service.UsuarioAutenticadoService;
-
-import clinica.sistemaGestao.auditoria.entity.AcaoAdministrativa;
-import clinica.sistemaGestao.auditoria.service.LogAdministrativoService;
-
-import jakarta.persistence.criteria.Join;
 import jakarta.persistence.criteria.Predicate;
-import jakarta.transaction.Transactional;
-import lombok.RequiredArgsConstructor;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 
+import client.ClinicaClient;
+
+import org.springframework.web.client.HttpClientErrorException;
+import projeto.gestao.usuario.usuario.dto.*;
+import projeto.gestao.usuario.usuario.entitys.Usuario;
+import lombok.RequiredArgsConstructor;
+import projeto.gestao.usuario.usuario.repository.UsuarioRepository;
+
+// Requer @EnableMethodSecurity e conversão das claims para ROLE_ADMINISTRADOR.
+// Auditoria será integrada ao microsserviço de log posteriormente.
 @Service
 @RequiredArgsConstructor
 public class UsuarioService {
 
-	static final String ENTIDADE = "USUARIO";
-
 	private final UsuarioRepository repository;
-	private final PerfilRepository perfilRepository;
-	private final ClinicaRepository clinicaRepository;
-	private final SetorRepository setorRepository;
+	private final ClinicaClient clinicaClient;
 
-	private final UsuarioFactory usuarioFactory;
 	private final PasswordEncoder passwordEncoder;
-	private final LogAdministrativoService logService;
-	private final UsuarioAutenticadoService usuarioAutenticadoService;
-	private final EscalaTrabalhoService escalaTrabalhoService;
 
 	// BUSCAR PELO CPF
 	public Usuario buscarViaCPF(String cpf) {
@@ -60,7 +45,7 @@ public class UsuarioService {
 	}
 
 	// CADASTRAR USUÁRIO
-	@ExigirPerfil(PerfilNome.ADMINISTRADOR)
+	@PreAuthorize("hasRole('ADMINISTRADOR')")
 	@Transactional
 	public UsuarioResponse cadastrar(UsuarioRequest dto) {
 
@@ -74,49 +59,45 @@ public class UsuarioService {
 			throw new IllegalArgumentException("EMAIL JÁ CADASTRADO");
 		}
 
-		boolean isColaborador = dto.perfis().contains(PerfilNome.COLABORADOR);
+		buscarClinicaAtiva(dto.idClinica());
+		buscarSetorDaClinica(dto.idSetor(), dto.idClinica());
 
-		if (isColaborador && dto.colaborador() == null) {
-			throw new IllegalArgumentException("DADOS DO COLABORADOR SÃO OBRIGATÓRIOS");
-		}
-
-		if (!isColaborador && dto.colaborador() != null) {
-			throw new IllegalArgumentException("USUÁRIO NÃO POSSUI PERFIL COLABORADOR");
-		}
-
-		Set<Perfil> perfis = buscarPerfis(dto.perfis());
-		Clinica clinica = buscarClinicaAtiva(dto.idClinica());
-		Setor setor = buscarSetorDaClinica(dto.idSetor(), clinica);
-
-		Usuario usuario = usuarioFactory.criar(dto, perfis, setor, clinica, passwordEncoder.encode(dto.senha()));
+		Usuario usuario = new Usuario();
+		usuario.setNomeUsuario(dto.nomeUsuario().trim());
+		usuario.setCpfUsuario(cpf);
+		usuario.setEmailUsuario(dto.emailUsuario().trim());
+		usuario.setTelefoneUsuario(dto.telefoneUsuario());
+		usuario.setFuncaoUsuario(dto.funcaoUsuario());
+		usuario.setIdClinica(dto.idClinica());
+		usuario.setIdSetor(dto.idSetor());
+		usuario.setDataCadastroUsuario(java.time.LocalDate.now());
+		usuario.setStatusUsuario(true);
+		usuario.setSenhaArmazenada(passwordEncoder.encode(dto.senha()));
 
 		usuario = repository.save(usuario);
-
-		logService.registrar(AcaoAdministrativa.CRIACAO, ENTIDADE, usuario.getIdUsuario(),
-				"Usuário cadastrado: " + usuario.getNomeUsuario());
 
 		return UsuarioResponse.from(usuario);
 	}
 
 	// LISTAR USUÁRIOS (COM FILTROS OPCIONAIS)
-	@ExigirPerfil(PerfilNome.ADMINISTRADOR)
-	@org.springframework.transaction.annotation.Transactional(readOnly = true)
+	@PreAuthorize("hasRole('ADMINISTRADOR')")
+	@Transactional(readOnly = true)
 	public List<UsuarioResponse> listar(UsuarioFiltro filtro) {
 
-		return repository.findAll(especificacao(filtro), Sort.by("nomeUsuario")).stream()
-				.map(UsuarioResponse::from).toList();
+		return repository.findAll(especificacao(filtro), Sort.by("nomeUsuario")).stream().map(UsuarioResponse::from)
+				.toList();
 	}
 
 	// BUSCAR USUÁRIO POR ID
-	@ExigirPerfil(PerfilNome.ADMINISTRADOR)
-	@org.springframework.transaction.annotation.Transactional(readOnly = true)
+	@PreAuthorize("hasRole('ADMINISTRADOR')")
+	@Transactional(readOnly = true)
 	public UsuarioResponse buscarPorId(Long id) {
 
 		return UsuarioResponse.from(buscarId(id));
 	}
 
 	// ATUALIZAR USUÁRIO
-	@ExigirPerfil(PerfilNome.ADMINISTRADOR)
+	@PreAuthorize("hasRole('ADMINISTRADOR')")
 	@Transactional
 	public UsuarioResponse atualizar(Long id, UsuarioAtualizacaoRequest dto) {
 
@@ -127,53 +108,23 @@ public class UsuarioService {
 			throw new IllegalArgumentException("EMAIL JÁ CADASTRADO");
 		}
 
-		// Colaborador é outra tabela (herança JOINED), então o tipo do usuário não muda depois de criado
-		boolean eraColaborador = usuario instanceof Colaborador;
-		boolean seraColaborador = dto.perfis().contains(PerfilNome.COLABORADOR);
-
-		if (eraColaborador != seraColaborador) {
-			throw new IllegalArgumentException("NÃO É POSSÍVEL ADICIONAR OU REMOVER O PERFIL COLABORADOR. CADASTRE UM NOVO USUÁRIO");
-		}
-
-		if (!seraColaborador && dto.colaborador() != null) {
-			throw new IllegalArgumentException("USUÁRIO NÃO POSSUI PERFIL COLABORADOR");
-		}
-
-		if (ehUsuarioLogado(usuario) && !dto.perfis().contains(PerfilNome.ADMINISTRADOR)) {
-			throw new IllegalArgumentException("VOCÊ NÃO PODE REMOVER SEU PRÓPRIO PERFIL DE ADMINISTRADOR");
-		}
-
-		Clinica clinica = buscarClinicaAtiva(dto.idClinica());
+		buscarClinicaAtiva(dto.idClinica());
+		buscarSetorDaClinica(dto.idSetor(), dto.idClinica());
 
 		usuario.setNomeUsuario(dto.nomeUsuario().trim());
 		usuario.setEmailUsuario(email);
 		usuario.setTelefoneUsuario(dto.telefoneUsuario());
 		usuario.setFuncaoUsuario(dto.funcaoUsuario());
-		usuario.setPerfis(buscarPerfis(dto.perfis()));
-		usuario.setClinica(clinica);
-		usuario.setSetor(buscarSetorDaClinica(dto.idSetor(), clinica));
-
-		if (usuario instanceof Colaborador colaborador && dto.colaborador() != null) {
-			colaborador.setNumeroConselho(dto.colaborador().numeroConselho());
-			colaborador.setEspecialidade(dto.colaborador().especialidade());
-			colaborador.setTipoConselho(dto.colaborador().tipoConselho());
-
-			if (dto.colaborador().cargaHorariaSemanal() != null) {
-				escalaTrabalhoService.validarCargaHoraria(colaborador, dto.colaborador().cargaHorariaSemanal());
-				colaborador.setCargaHorariaSemanal(dto.colaborador().cargaHorariaSemanal());
-			}
-		}
+		usuario.setIdClinica(dto.idClinica());
+		usuario.setIdSetor(dto.idSetor());
 
 		usuario = repository.save(usuario);
-
-		logService.registrar(AcaoAdministrativa.ATUALIZACAO, ENTIDADE, id,
-				"Usuário atualizado: " + usuario.getNomeUsuario());
 
 		return UsuarioResponse.from(usuario);
 	}
 
 	// INATIVAR USUÁRIO (EXCLUSÃO LÓGICA) - usuário inativo não consegue fazer login
-	@ExigirPerfil(PerfilNome.ADMINISTRADOR)
+	@PreAuthorize("hasRole('ADMINISTRADOR')")
 	@Transactional
 	public UsuarioResponse inativar(Long id) {
 
@@ -181,7 +132,7 @@ public class UsuarioService {
 	}
 
 	// REATIVAR USUÁRIO
-	@ExigirPerfil(PerfilNome.ADMINISTRADOR)
+	@PreAuthorize("hasRole('ADMINISTRADOR')")
 	@Transactional
 	public UsuarioResponse reativar(Long id) {
 
@@ -189,7 +140,7 @@ public class UsuarioService {
 	}
 
 	// REDEFINIR SENHA DE OUTRO USUÁRIO
-	@ExigirPerfil(PerfilNome.ADMINISTRADOR)
+	@PreAuthorize("hasRole('ADMINISTRADOR')")
 	@Transactional
 	public void redefinirSenha(Long id, RedefinirSenhaRequest dto) {
 
@@ -198,12 +149,11 @@ public class UsuarioService {
 		usuario.setSenhaArmazenada(passwordEncoder.encode(dto.novaSenha()));
 		repository.save(usuario);
 
-		logService.registrar(AcaoAdministrativa.ATUALIZACAO, ENTIDADE, id,
-				"Senha redefinida pelo administrador: " + usuario.getNomeUsuario());
 	}
 
 	public Usuario buscarId(Long id) {
-		return repository.findById(id).orElseThrow(() -> new RecursoNaoEncontradoException("USUÁRIO NÃO ENCONTRADO"));
+		return repository.findById(id)
+				.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "USUÁRIO NÃO ENCONTRADO"));
 
 	}
 
@@ -223,62 +173,46 @@ public class UsuarioService {
 		usuario.setStatusUsuario(ativo);
 		usuario = repository.save(usuario);
 
-		logService.registrar(ativo ? AcaoAdministrativa.REATIVACAO : AcaoAdministrativa.INATIVACAO, ENTIDADE, id,
-				(ativo ? "Usuário reativado: " : "Usuário inativado: ") + usuario.getNomeUsuario());
-
 		return UsuarioResponse.from(usuario);
 	}
 
+	// O JWT deve utilizar o CPF como subject (principal).
 	private boolean ehUsuarioLogado(Usuario usuario) {
-		return usuario.getIdUsuario().equals(usuarioAutenticadoService.obterUsuario().getIdUsuario());
+		Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+		if (authentication == null || !authentication.isAuthenticated()
+				|| !authentication.getName().matches("\\d{11}")) {
+			throw new AccessDeniedException("IDENTIDADE DO USUÁRIO NÃO DISPONÍVEL");
+		}
+		return usuario.getCpfUsuario().equals(authentication.getName());
 	}
 
-	private Set<Perfil> buscarPerfis(Set<PerfilNome> nomes) {
-
-		Set<Perfil> perfis = new HashSet<>();
-
-		for (PerfilNome nome : nomes) {
-
-			Perfil perfil = perfilRepository.findByNomePerfil(nome)
-					.orElseThrow(() -> new RecursoNaoEncontradoException("PERFIL NÃO ENCONTRADO: " + nome));
-
-			perfis.add(perfil);
+	private void buscarClinicaAtiva(Long idClinica) {
+		ClinicaResponse clinica;
+		try {
+			clinica = clinicaClient.buscarClinica(idClinica);
+		} catch (HttpClientErrorException.NotFound e) {
+			throw new ResponseStatusException(HttpStatus.NOT_FOUND, "CLÍNICA NÃO ENCONTRADA", e);
 		}
-
-		return perfis;
+		if (clinica == null || !Boolean.TRUE.equals(clinica.statusClinica())) {
+			throw new IllegalArgumentException("CLÍNICA INEXISTENTE OU INATIVA");
+		}
 	}
 
-	private Clinica buscarClinicaAtiva(Long idClinica) {
-
-		Clinica clinica = clinicaRepository.findById(idClinica)
-				.orElseThrow(() -> new RecursoNaoEncontradoException("CLÍNICA NÃO ENCONTRADA"));
-
-		if (!Boolean.TRUE.equals(clinica.getStatusClinica())) {
-			throw new IllegalArgumentException("CLÍNICA ESTÁ INATIVA");
+	private void buscarSetorDaClinica(Long idSetor, Long idClinica) {
+		if (idSetor == null)
+			return;
+		SetorResponse setor;
+		try {
+			setor = clinicaClient.buscarSetor(idSetor);
+		} catch (HttpClientErrorException.NotFound e) {
+			throw new ResponseStatusException(HttpStatus.NOT_FOUND, "SETOR NÃO ENCONTRADO", e);
 		}
-
-		return clinica;
-	}
-
-	private Setor buscarSetorDaClinica(Long idSetor, Clinica clinica) {
-
-		if (idSetor == null) {
-			return null;
+		if (setor == null || !Boolean.TRUE.equals(setor.statusSetor())) {
+			throw new IllegalArgumentException("SETOR INEXISTENTE OU INATIVO");
 		}
-
-		Setor setor = setorRepository.findById(idSetor)
-				.orElseThrow(() -> new RecursoNaoEncontradoException("SETOR NÃO ENCONTRADO"));
-
-		if (!setor.getClinica().getIdClinica().equals(clinica.getIdClinica())) {
-
+		if (!idClinica.equals(setor.idClinica())) {
 			throw new IllegalArgumentException("SETOR NÃO PERTENCE À CLÍNICA");
 		}
-
-		if (!Boolean.TRUE.equals(setor.getStatusSetor())) {
-			throw new IllegalArgumentException("SETOR ESTÁ INATIVO");
-		}
-
-		return setor;
 	}
 
 	private Specification<Usuario> especificacao(UsuarioFiltro filtro) {
@@ -290,15 +224,10 @@ public class UsuarioService {
 				condicoes.add(cb.equal(root.get("statusUsuario"), filtro.ativo()));
 			}
 			if (filtro.idClinica() != null) {
-				condicoes.add(cb.equal(root.get("clinica").get("idClinica"), filtro.idClinica()));
+				condicoes.add(cb.equal(root.get("idClinica"), filtro.idClinica()));
 			}
 			if (filtro.idSetor() != null) {
-				condicoes.add(cb.equal(root.get("setor").get("idSetor"), filtro.idSetor()));
-			}
-			if (filtro.perfil() != null) {
-				Join<Usuario, Perfil> perfis = root.join("perfis");
-				condicoes.add(cb.equal(perfis.get("nomePerfil"), filtro.perfil().name()));
-				query.distinct(true);
+				condicoes.add(cb.equal(root.get("idSetor"), filtro.idSetor()));
 			}
 			if (filtro.busca() != null && !filtro.busca().isBlank()) {
 				String termo = "%" + filtro.busca().trim().toLowerCase() + "%";

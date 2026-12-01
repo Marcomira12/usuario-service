@@ -1,15 +1,11 @@
-package clinica.sistemaGestao.usuario.dto;
-
-import clinica.sistemaGestao.security.annotation.PerfilNome;
+package projeto.gestao.usuario.usuario.dto;
 
 // todos os campos são opcionais
 public record UsuarioFiltro(
 
-    Boolean ativo,
-    PerfilNome perfil,
-    Long idClinica,
-    Long idSetor,
-    // busca parcial por nome ou CPF
-    String busca
+		Boolean ativo,
+	    Long idClinica,
+	    Long idSetor,
+	    String busca
 
 ) {}

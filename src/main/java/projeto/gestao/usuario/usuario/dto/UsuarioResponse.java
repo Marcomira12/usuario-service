@@ -1,14 +1,12 @@
-package clinica.sistemaGestao.usuario.dto;
+package projeto.gestao.usuario.usuario.dto;
 
 import java.time.LocalDate;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-import clinica.sistemaGestao.domain.entity.Clinica;
-import clinica.sistemaGestao.domain.entity.Colaborador;
-import clinica.sistemaGestao.domain.entity.Setor;
-import clinica.sistemaGestao.domain.entity.Usuario;
-import clinica.sistemaGestao.security.annotation.PerfilNome;
+import projeto.gestao.usuario.usuario.entitys.Usuario;
+import projeto.gestao.usuario.usuario.enums.PerfilNome;
+
 
 public record UsuarioResponse(
 
@@ -21,34 +19,23 @@ public record UsuarioResponse(
     LocalDate dataCadastroUsuario,
     Boolean statusUsuario,
     Long idClinica,
-    String razaoSocialClinica,
-    Long idSetor,
-    String nomeSetor,
-    Set<PerfilNome> perfis,
-    // preenchido só quando o usuário tem o perfil COLABORADOR
-    ColaboradorResponse colaborador
+    Long idSetor
 
 ) {
 
-	public static UsuarioResponse from(Usuario usuario) {
+    public static UsuarioResponse from(Usuario usuario) {
 
-		Clinica clinica = usuario.getClinica();
-		Setor setor = usuario.getSetor();
-
-		Set<PerfilNome> perfis = usuario.getPerfis().stream()
-				.map(perfil -> PerfilNome.valueOf(perfil.getNomePerfil()))
-				.collect(Collectors.toSet());
-
-		ColaboradorResponse colaborador = usuario instanceof Colaborador c
-				? new ColaboradorResponse(c.getNumeroConselho(), c.getEspecialidade(), c.getTipoConselho(),
-						c.getCargaHorariaSemanal())
-				: null;
-
-		return new UsuarioResponse(usuario.getIdUsuario(), usuario.getNomeUsuario(), usuario.getCpfUsuario(),
-				usuario.getEmailUsuario(), usuario.getTelefoneUsuario(), usuario.getFuncaoUsuario(),
-				usuario.getDataCadastroUsuario(), usuario.getStatusUsuario(),
-				clinica != null ? clinica.getIdClinica() : null, clinica != null ? clinica.getRazaoSocial() : null,
-				setor != null ? setor.getIdSetor() : null, setor != null ? setor.getNomeSetor() : null, perfis,
-				colaborador);
-	}
+        return new UsuarioResponse(
+            usuario.getIdUsuario(),
+            usuario.getNomeUsuario(),
+            usuario.getCpfUsuario(),
+            usuario.getEmailUsuario(),
+            usuario.getTelefoneUsuario(),
+            usuario.getFuncaoUsuario(),
+            usuario.getDataCadastroUsuario(),
+            usuario.getStatusUsuario(),
+            usuario.getIdClinica(),
+            usuario.getIdSetor()
+        );
+    }
 }

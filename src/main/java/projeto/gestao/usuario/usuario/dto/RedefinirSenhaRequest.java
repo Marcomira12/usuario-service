@@ -1,4 +1,4 @@
-package clinica.sistemaGestao.usuario.dto;
+package projeto.gestao.usuario.usuario.dto;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;

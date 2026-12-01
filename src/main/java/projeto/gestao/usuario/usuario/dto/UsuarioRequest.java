@@ -1,10 +1,10 @@
-package clinica.sistemaGestao.usuario.dto;
+package projeto.gestao.usuario.usuario.dto;
 
 import java.util.Set;
 
-import clinica.sistemaGestao.security.annotation.PerfilNome;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
+import projeto.gestao.usuario.usuario.enums.PerfilNome;
 
 public record UsuarioRequest(
 

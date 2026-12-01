@@ -1,10 +1,10 @@
-package clinica.sistemaGestao.usuario.dto;
+package projeto.gestao.usuario.usuario.dto;
 
 import java.util.Set;
 
-import clinica.sistemaGestao.security.annotation.PerfilNome;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
+import projeto.gestao.usuario.usuario.enums.PerfilNome;
 
 // CPF e senha não são alterados por aqui: o CPF é o login e a senha tem endpoint próprio
 public record UsuarioAtualizacaoRequest(
