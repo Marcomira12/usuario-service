@@ -17,10 +17,9 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
-
-import client.ClinicaClient;
-
 import org.springframework.web.client.HttpClientErrorException;
+
+import projeto.gestao.usuario.client.ClinicaClient;
 import projeto.gestao.usuario.usuario.dto.*;
 import projeto.gestao.usuario.usuario.entitys.Usuario;
 import lombok.RequiredArgsConstructor;

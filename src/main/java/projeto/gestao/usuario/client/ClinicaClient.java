@@ -1,4 +1,4 @@
-package client;
+package projeto.gestao.usuario.client;
 
 import org.springframework.cloud.client.loadbalancer.LoadBalanced;
 import org.springframework.stereotype.Component;

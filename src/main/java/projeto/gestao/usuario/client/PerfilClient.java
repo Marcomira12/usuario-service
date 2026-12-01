@@ -1,4 +1,4 @@
-package client;
+package projeto.gestao.usuario.client;
 
 import java.util.Set;
 
