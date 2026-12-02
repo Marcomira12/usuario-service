@@ -94,7 +94,23 @@ public class UsuarioService {
 
 		return UsuarioResponse.from(buscarId(id));
 	}
+	// CONSULTA INTERNA PARA AUTENTICAÇÃO
+	@Transactional(readOnly = true)
+	public UsuarioAutenticacaoResponse buscarParaAutenticacao(String cpf) {
 
+	    Usuario usuario = repository.findByCpfUsuario(cpf.trim())
+	            .orElseThrow(() -> new ResponseStatusException(
+	                HttpStatus.NOT_FOUND,
+	                "USUÁRIO NÃO ENCONTRADO"
+	            ));
+
+	    return new UsuarioAutenticacaoResponse(
+	        usuario.getIdUsuario(),
+	        usuario.getCpfUsuario(),
+	        usuario.getSenhaArmazenada(),
+	        Boolean.TRUE.equals(usuario.getStatusUsuario())
+	    );
+	}
 	// ATUALIZAR USUÁRIO
 	@PreAuthorize("hasRole('ADMINISTRADOR')")
 	@Transactional
