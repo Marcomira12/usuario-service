@@ -2,40 +2,48 @@ package projeto.gestao.usuario.config;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
+import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
 import org.springframework.security.web.SecurityFilterChain;
 
 @Configuration
 public class SecurityConfig {
 
-    @Bean
-    public SecurityFilterChain securityFilterChain(
-            HttpSecurity http) throws Exception {
+	@Bean
+	public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
 
-    	http
-        .csrf(csrf -> csrf.disable())
+		http.csrf(csrf -> csrf.disable())
 
-        .sessionManagement(session -> session
-            .sessionCreationPolicy(
-                SessionCreationPolicy.STATELESS))
+				.sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
 
-        .authorizeHttpRequests(auth -> auth
+				.authorizeHttpRequests(auth -> auth
 
-            .requestMatchers(
-                "/api/internal/usuarios/autenticacao/**"
-            ).permitAll()
+						.requestMatchers("/api/internal/usuarios/autenticacao/**").permitAll()
 
-            // TEMPORARIO PARA TESTES LOCAIS
-            .requestMatchers(
-                HttpMethod.GET,
-                "/api/admin/usuarios"
-            ).permitAll()
+						.requestMatchers("/api/admin/**").hasRole("ADMINISTRADOR")
 
-            .anyRequest().denyAll()
-        );
+						.anyRequest().authenticated())
 
-    return http.build();
-    }
+				.oauth2ResourceServer(
+						oauth2 -> oauth2.jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter())));
+
+		return http.build();
+	}
+
+	@Bean
+	public JwtAuthenticationConverter jwtAuthenticationConverter() {
+
+		JwtGrantedAuthoritiesConverter authoritiesConverter = new JwtGrantedAuthoritiesConverter();
+
+		authoritiesConverter.setAuthoritiesClaimName("perfis");
+		authoritiesConverter.setAuthorityPrefix("");
+
+		JwtAuthenticationConverter converter = new JwtAuthenticationConverter();
+
+		converter.setJwtGrantedAuthoritiesConverter(authoritiesConverter);
+
+		return converter;
+	}
 }
